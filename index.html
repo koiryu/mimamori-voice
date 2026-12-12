@@ -442,72 +442,78 @@ async function start() {
 
   startBtn.disabled = true;
 
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (!playbackCtx) playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-  audioCtx.resume();
-  playbackCtx.resume();
-
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
-      audio: true,
-    });
-  } catch (err) {
-    log(`カメラ・マイクを使用できません: ${err.message}`, true);
-    startBtn.disabled = false;
-    return;
-  }
-  videoEl.srcObject = mediaStream;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!playbackCtx) playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    audioCtx.resume();
+    playbackCtx.resume();
 
-  const model = modelInput.value.trim() || 'gemini-3.8-live';
-  const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-
-  setConnectionStatus('接続中…');
-  ws = new WebSocket(url);
-  ws.binaryType = 'arraybuffer';
-
-  ws.onopen = () => {
-    const setupMessage = buildSetupMessage({
-      model,
-      systemInstructionText: currentSystemInstruction(),
-      voiceName: voiceSelect.value,
-    });
-    ws.send(JSON.stringify(setupMessage));
-    log(`Geminiに接続しました。setupを送信しました(モデル: ${model})。`);
-    setupTimeoutTimer = setTimeout(() => {
-      if (!setupAcknowledged) {
-        log('10秒待っても接続完了(setupComplete)の応答がありません。モデルIDが現在のLive APIに対応しているか、「上級者向け設定」から確認・変更してください。', true);
-      }
-    }, 10000);
-  };
-
-  ws.onmessage = (event) => {
-    if (event.data instanceof ArrayBuffer) {
-      handleServerMessage(new TextDecoder('utf-8').decode(event.data));
-    } else if (typeof event.data === 'string') {
-      handleServerMessage(event.data);
-    } else if (event.data instanceof Blob) {
-      event.data.text().then(handleServerMessage);
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: true,
+      });
+    } catch (err) {
+      log(`カメラ・マイクを使用できません: ${err.message}`, true);
+      startBtn.disabled = false;
+      return;
     }
-  };
+    videoEl.srcObject = mediaStream;
 
-  ws.onerror = () => {
-    log('接続エラーが発生しました。APIキーやモデルIDを確認してください。', true);
-  };
+    const model = modelInput.value.trim() || 'gemini-3.8-live';
+    const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
 
-  ws.onclose = (event) => {
-    setConnectionStatus('未接続');
-    if (setupTimeoutTimer) { clearTimeout(setupTimeoutTimer); setupTimeoutTimer = null; }
-    const reasonText = event.reason ? ` 理由: ${event.reason}` : '';
-    log(`接続が終了しました(code: ${event.code})。${reasonText}`, event.code !== 1000);
+    setConnectionStatus('接続中…');
+    ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+
+    ws.onopen = () => {
+      const setupMessage = buildSetupMessage({
+        model,
+        systemInstructionText: currentSystemInstruction(),
+        voiceName: voiceSelect.value,
+      });
+      ws.send(JSON.stringify(setupMessage));
+      log(`Geminiに接続しました。setupを送信しました(モデル: ${model})。`);
+      setupTimeoutTimer = setTimeout(() => {
+        if (!setupAcknowledged) {
+          log('10秒待っても接続完了(setupComplete)の応答がありません。モデルIDが現在のLive APIに対応しているか、「上級者向け設定」から確認・変更してください。', true);
+        }
+      }, 10000);
+    };
+
+    ws.onmessage = (event) => {
+      if (event.data instanceof ArrayBuffer) {
+        handleServerMessage(new TextDecoder('utf-8').decode(event.data));
+      } else if (typeof event.data === 'string') {
+        handleServerMessage(event.data);
+      } else if (event.data instanceof Blob) {
+        event.data.text().then(handleServerMessage);
+      }
+    };
+
+    ws.onerror = () => {
+      log('接続エラーが発生しました。APIキーやモデルIDを確認してください。', true);
+    };
+
+    ws.onclose = (event) => {
+      setConnectionStatus('未接続');
+      if (setupTimeoutTimer) { clearTimeout(setupTimeoutTimer); setupTimeoutTimer = null; }
+      const reasonText = event.reason ? ` 理由: ${event.reason}` : '';
+      log(`接続が終了しました(code: ${event.code})。${reasonText}`, event.code !== 1000);
+      teardownMediaOnly();
+    };
+
+    await startMicStreaming();
+    startFrameLoop();
+
+    stopBtn.disabled = false;
+    describeBtn.disabled = false;
+  } catch (err) {
+    log(`開始処理で予期しないエラーが発生しました: ${err.message}`, true);
+    if (ws) { try { ws.close(); } catch { /* already closing */ } }
     teardownMediaOnly();
-  };
-
-  await startMicStreaming();
-  startFrameLoop();
-
-  stopBtn.disabled = false;
-  describeBtn.disabled = false;
+  }
 }
 
 function teardownMediaOnly() {
