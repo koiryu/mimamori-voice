@@ -1,0 +1,9 @@
+{
+  "name": "mimamori-voice",
+  "private": true,
+  "type": "module",
+  "description": "視覚障害者向け音声アシスタント試作(Gemini Live API)",
+  "scripts": {
+    "test": "node --test"
+  }
+}
