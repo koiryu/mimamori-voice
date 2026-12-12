@@ -10,7 +10,6 @@ import {
   buildSystemInstructionText,
   buildSetupMessage,
   buildAudioChunkMessage,
-  buildVideoChunkMessage,
   buildDescribeTurnMessage,
   parseServerMessage,
   computeDiffRatio,
@@ -105,12 +104,9 @@ test('buildSetupMessage requires model and systemInstructionText', () => {
   assert.throws(() => buildSetupMessage({ model: 'gemini-3.8-live' }));
 });
 
-test('buildAudioChunkMessage / buildVideoChunkMessage shape', () => {
+test('buildAudioChunkMessage shape', () => {
   assert.deepEqual(buildAudioChunkMessage('AAAA', 16000), {
     realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'AAAA' } },
-  });
-  assert.deepEqual(buildVideoChunkMessage('BBBB'), {
-    realtimeInput: { video: { mimeType: 'image/jpeg', data: 'BBBB' } },
   });
 });
 

@@ -139,14 +139,6 @@ export function buildAudioChunkMessage(base64Data, sampleRate = 16000) {
   };
 }
 
-export function buildVideoChunkMessage(base64Data) {
-  return {
-    realtimeInput: {
-      video: { mimeType: 'image/jpeg', data: base64Data },
-    },
-  };
-}
-
 export function buildDescribeTurnMessage(base64ImageData, questionText) {
   return {
     clientContent: {

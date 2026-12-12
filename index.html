@@ -130,6 +130,18 @@
     font-size: 0.9em;
   }
   .asked-overlay:empty { display: none; }
+  .latency-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.65);
+    color: var(--accent);
+    font-size: 0.95em;
+    font-weight: bold;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
   .demo-placeholder {
     position: absolute;
     inset: 0;
@@ -213,6 +225,7 @@
     <div class="demo-frame">
       <canvas id="captureCanvas"></canvas>
       <div id="askedOverlay" class="asked-overlay"></div>
+      <div id="latencyBadge" class="latency-badge">—</div>
       <div id="captionOverlay" class="caption-overlay" aria-live="polite"></div>
       <div id="demoPlaceholder" class="demo-placeholder">開始すると、送信した画像と、AIの発話の文字起こしがここに表示されます。</div>
     </div>
@@ -245,7 +258,6 @@ import {
   buildSystemInstructionText,
   buildSetupMessage,
   buildAudioChunkMessage,
-  buildVideoChunkMessage,
   buildDescribeTurnMessage,
   parseServerMessage,
   resampleTo16kPCM16,
@@ -280,6 +292,7 @@ const diffCanvas = el('diffCanvas');
 const captionOverlay = el('captionOverlay');
 const askedOverlay = el('askedOverlay');
 const demoPlaceholder = el('demoPlaceholder');
+const latencyBadge = el('latencyBadge');
 
 const STORAGE_KEY = 'mimamori_voice_api_key';
 const savedKey = localStorage.getItem(STORAGE_KEY);
@@ -299,6 +312,11 @@ function log(message, isError = false) {
 
 function setConnectionStatus(text) {
   connectionStatus.textContent = text;
+}
+
+function setLatencyDisplay(text) {
+  latencyDisplay.textContent = text;
+  latencyBadge.textContent = text;
 }
 
 let ws = null;
@@ -360,7 +378,7 @@ function playAudioChunk(base64Data) {
 
   if (latencyStartedAt !== null) {
     const elapsed = performance.now() - latencyStartedAt;
-    latencyDisplay.textContent = formatLatency(elapsed);
+    setLatencyDisplay(formatLatency(elapsed));
     latencyStartedAt = null;
   }
 }
@@ -496,17 +514,17 @@ function sendFrame(forced) {
   lastFrameSentAt = performance.now();
   demoPlaceholder.style.display = 'none';
 
-  if (forced) {
-    captionBuffer = '';
-    captionOverlay.textContent = '…';
-    askedBuffer = '';
-    askedOverlay.textContent = '';
-    latencyStartedAt = performance.now();
-    latencyDisplay.textContent = '計測中…';
-    ws.send(JSON.stringify(buildDescribeTurnMessage(base64, 'いま見えているものを、短く説明してください。')));
-  } else {
-    ws.send(JSON.stringify(buildVideoChunkMessage(base64)));
-  }
+  captionBuffer = '';
+  captionOverlay.textContent = '…';
+  askedBuffer = '';
+  askedOverlay.textContent = '';
+  latencyStartedAt = performance.now();
+  setLatencyDisplay('計測中…');
+
+  const question = forced
+    ? 'いま見えているものを、短く説明してください。'
+    : '画面の様子が変わりました。視覚障害者にとって重要な変化(新しい表示、危険、人の接近など)があれば短く伝えてください。重要な変化がなければ「特に変化はありません」とだけ答えてください。';
+  ws.send(JSON.stringify(buildDescribeTurnMessage(base64, question)));
 }
 
 function startFrameLoop() {
