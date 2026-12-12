@@ -104,23 +104,31 @@ export function buildSystemInstructionText(prefs = {}) {
   return lines.join('\n');
 }
 
-export function buildSetupMessage({ model, systemInstructionText, voiceName = 'Kore', responseModalities = ['AUDIO'] }) {
+export function buildSetupMessage({
+  model,
+  systemInstructionText,
+  voiceName = 'Kore',
+  responseModalities = ['AUDIO'],
+  enableOutputTranscription = true,
+  enableInputTranscription = true,
+}) {
   if (!model) throw new Error('model is required');
   if (!systemInstructionText) throw new Error('systemInstructionText is required');
-  return {
-    setup: {
-      model: model.startsWith('models/') ? model : `models/${model}`,
-      generationConfig: {
-        responseModalities,
-        speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName } },
-        },
-      },
-      systemInstruction: {
-        parts: [{ text: systemInstructionText }],
+  const setup = {
+    model: model.startsWith('models/') ? model : `models/${model}`,
+    generationConfig: {
+      responseModalities,
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName } },
       },
     },
+    systemInstruction: {
+      parts: [{ text: systemInstructionText }],
+    },
   };
+  if (enableOutputTranscription) setup.outputAudioTranscription = {};
+  if (enableInputTranscription) setup.inputAudioTranscription = {};
+  return { setup };
 }
 
 export function buildAudioChunkMessage(base64Data, sampleRate = 16000) {
@@ -167,6 +175,12 @@ export function parseServerMessage(raw) {
       if (typeof part.text === 'string' && part.text.length > 0) {
         events.push({ type: 'text', text: part.text });
       }
+    }
+    if (typeof sc.outputTranscription?.text === 'string') {
+      events.push({ type: 'outputTranscription', text: sc.outputTranscription.text });
+    }
+    if (typeof sc.inputTranscription?.text === 'string') {
+      events.push({ type: 'inputTranscription', text: sc.inputTranscription.text });
     }
     if (sc.interrupted) events.push({ type: 'interrupted' });
     if (sc.turnComplete) events.push({ type: 'turnComplete' });

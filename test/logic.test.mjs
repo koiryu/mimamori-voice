@@ -68,7 +68,7 @@ test('buildSystemInstructionText reflects skipPrice and proactive preferences', 
   assert.match(noPriceProactive, /自分から話してください/);
 });
 
-test('buildSetupMessage builds the expected nested shape', () => {
+test('buildSetupMessage builds the expected nested shape, enabling transcription by default', () => {
   const msg = buildSetupMessage({ model: 'gemini-3.8-live', systemInstructionText: 'テスト指示', voiceName: 'Kore' });
   assert.deepEqual(msg, {
     setup: {
@@ -78,8 +78,21 @@ test('buildSetupMessage builds the expected nested shape', () => {
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
       },
       systemInstruction: { parts: [{ text: 'テスト指示' }] },
+      outputAudioTranscription: {},
+      inputAudioTranscription: {},
     },
   });
+});
+
+test('buildSetupMessage omits transcription fields when disabled', () => {
+  const msg = buildSetupMessage({
+    model: 'gemini-3.8-live',
+    systemInstructionText: 'x',
+    enableOutputTranscription: false,
+    enableInputTranscription: false,
+  });
+  assert.equal('outputAudioTranscription' in msg.setup, false);
+  assert.equal('inputAudioTranscription' in msg.setup, false);
 });
 
 test('buildSetupMessage does not double-prefix an already-prefixed model name', () => {
@@ -129,6 +142,21 @@ test('parseServerMessage extracts audio chunks and text from serverContent', () 
     { type: 'audioChunk', mimeType: 'audio/pcm;rate=24000', data: 'ZGF0YQ==' },
     { type: 'text', text: 'こんにちは' },
     { type: 'turnComplete' },
+  ]);
+});
+
+test('parseServerMessage extracts output and input transcription text', () => {
+  const raw = JSON.stringify({
+    serverContent: {
+      outputTranscription: { text: 'あたたかい飲み物のボタンです。' },
+      inputTranscription: { text: 'これは何ですか' },
+    },
+  });
+  const result = parseServerMessage(raw);
+  assert.equal(result.type, 'batch');
+  assert.deepEqual(result.events, [
+    { type: 'outputTranscription', text: 'あたたかい飲み物のボタンです。' },
+    { type: 'inputTranscription', text: 'これは何ですか' },
   ]);
 });
 

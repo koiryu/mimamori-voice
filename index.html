@@ -89,8 +89,58 @@
   #log p { margin: 0; padding: 6px 8px; border-radius: 6px; background: #10131a; }
   #log p.err { color: var(--danger); border: 1px solid var(--danger); }
   details summary { cursor: pointer; color: var(--muted); }
-  video, canvas { display: none; }
+  video, #diffCanvas { display: none; }
   .note { font-size: 0.9em; color: var(--muted); }
+  .demo-frame {
+    position: relative;
+    width: 100%;
+    min-height: 180px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #06070a;
+    border: 1px solid var(--border);
+  }
+  #captureCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .caption-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 14px 12px;
+    background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.45) 60%, transparent);
+    color: #fff;
+    font-size: 1.15em;
+    font-weight: bold;
+    line-height: 1.5;
+    min-height: 1.6em;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+  .asked-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    padding: 8px 14px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+  .asked-overlay:empty { display: none; }
+  .demo-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 0.95em;
+    text-align: center;
+    padding: 0 20px;
+  }
 </style>
 </head>
 <body>
@@ -155,6 +205,16 @@
   </section>
 
   <section>
+    <h2>画像とAIの説明(デモ表示)</h2>
+    <div class="demo-frame">
+      <canvas id="captureCanvas"></canvas>
+      <div id="askedOverlay" class="asked-overlay"></div>
+      <div id="captionOverlay" class="caption-overlay" aria-live="polite"></div>
+      <div id="demoPlaceholder" class="demo-placeholder">開始すると、送信した画像と、AIの発話の文字起こしがここに表示されます。</div>
+    </div>
+  </section>
+
+  <section>
     <h2>状態</h2>
     <div class="status-line">
       <span class="status-pill" id="connectionStatus">未接続</span>
@@ -173,7 +233,6 @@
   </section>
 
   <video id="video" autoplay playsinline muted></video>
-  <canvas id="captureCanvas"></canvas>
   <canvas id="diffCanvas" width="32" height="24"></canvas>
 </main>
 
@@ -213,6 +272,9 @@ const logEl = el('log');
 const videoEl = el('video');
 const captureCanvas = el('captureCanvas');
 const diffCanvas = el('diffCanvas');
+const captionOverlay = el('captionOverlay');
+const askedOverlay = el('askedOverlay');
+const demoPlaceholder = el('demoPlaceholder');
 
 const STORAGE_KEY = 'mimamori_voice_api_key';
 const savedKey = localStorage.getItem(STORAGE_KEY);
@@ -249,6 +311,8 @@ let forceNextFrame = false;
 let latencyStartedAt = null;
 let setupAcknowledged = false;
 let setupTimeoutTimer = null;
+let captionBuffer = '';
+let askedBuffer = '';
 
 function currentPrefs() {
   return {
@@ -296,6 +360,11 @@ function playAudioChunk(base64Data) {
   }
 }
 
+function appendCaption(text) {
+  captionBuffer += text;
+  captionOverlay.textContent = captionBuffer;
+}
+
 function handleServerEvent(event) {
   switch (event.type) {
     case 'audioChunk':
@@ -304,8 +373,17 @@ function handleServerEvent(event) {
     case 'text':
       log(`AI: ${event.text}`);
       break;
+    case 'outputTranscription':
+      appendCaption(event.text);
+      break;
+    case 'inputTranscription':
+      askedBuffer += event.text;
+      askedOverlay.textContent = `あなた: ${askedBuffer}`;
+      break;
     case 'interrupted':
       stopPlaybackQueue();
+      captionBuffer = '';
+      captionOverlay.textContent = '';
       break;
     case 'turnComplete':
       break;
@@ -412,8 +490,13 @@ function sendFrame(forced) {
   const base64 = dataUrl.split(',')[1];
   ws.send(JSON.stringify(buildVideoChunkMessage(base64)));
   lastFrameSentAt = performance.now();
+  demoPlaceholder.style.display = 'none';
 
   if (forced) {
+    captionBuffer = '';
+    captionOverlay.textContent = '…';
+    askedBuffer = '';
+    askedOverlay.textContent = '';
     ws.send(JSON.stringify(buildTextInputMessage('いま見えているものを、短く説明してください。')));
     latencyStartedAt = performance.now();
     latencyDisplay.textContent = '計測中…';
