@@ -455,6 +455,7 @@ async function start() {
 
   setConnectionStatus('接続中…');
   ws = new WebSocket(url);
+  ws.binaryType = 'arraybuffer';
 
   ws.onopen = () => {
     const setupMessage = buildSetupMessage({
@@ -471,7 +472,15 @@ async function start() {
     }, 10000);
   };
 
-  ws.onmessage = (event) => handleServerMessage(event.data);
+  ws.onmessage = (event) => {
+    if (event.data instanceof ArrayBuffer) {
+      handleServerMessage(new TextDecoder('utf-8').decode(event.data));
+    } else if (typeof event.data === 'string') {
+      handleServerMessage(event.data);
+    } else if (event.data instanceof Blob) {
+      event.data.text().then(handleServerMessage);
+    }
+  };
 
   ws.onerror = () => {
     log('接続エラーが発生しました。APIキーやモデルIDを確認してください。', true);
