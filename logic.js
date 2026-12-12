@@ -147,8 +147,21 @@ export function buildVideoChunkMessage(base64Data) {
   };
 }
 
-export function buildTextInputMessage(text) {
-  return { realtimeInput: { text } };
+export function buildDescribeTurnMessage(base64ImageData, questionText) {
+  return {
+    clientContent: {
+      turns: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: 'image/jpeg', data: base64ImageData } },
+            { text: questionText },
+          ],
+        },
+      ],
+      turnComplete: true,
+    },
+  };
 }
 
 export function parseServerMessage(raw) {

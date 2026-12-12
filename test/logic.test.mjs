@@ -11,7 +11,7 @@ import {
   buildSetupMessage,
   buildAudioChunkMessage,
   buildVideoChunkMessage,
-  buildTextInputMessage,
+  buildDescribeTurnMessage,
   parseServerMessage,
   computeDiffRatio,
   shouldSendFrame,
@@ -114,9 +114,21 @@ test('buildAudioChunkMessage / buildVideoChunkMessage shape', () => {
   });
 });
 
-test('buildTextInputMessage shape', () => {
-  assert.deepEqual(buildTextInputMessage('いま見えているものを説明してください。'), {
-    realtimeInput: { text: 'いま見えているものを説明してください。' },
+test('buildDescribeTurnMessage bundles the image and question into one ordered turn', () => {
+  const msg = buildDescribeTurnMessage('BBBB', 'いま見えているものを説明してください。');
+  assert.deepEqual(msg, {
+    clientContent: {
+      turns: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: 'image/jpeg', data: 'BBBB' } },
+            { text: 'いま見えているものを説明してください。' },
+          ],
+        },
+      ],
+      turnComplete: true,
+    },
   });
 });
 

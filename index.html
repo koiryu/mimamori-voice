@@ -172,6 +172,10 @@
       <input id="frameIntervalMs" type="number" value="2000" min="500" step="500">
       <label for="changeThreshold">画面変化のしきい値(0〜1)</label>
       <input id="changeThreshold" type="number" value="0.12" min="0" max="1" step="0.01">
+      <div class="checkbox-row">
+        <input id="debugLog" type="checkbox">
+        <label for="debugLog">詳細ログ(デバッグ用。受信した生のメッセージをそのまま表示する)</label>
+      </div>
       <p class="note">接続できない場合は、モデルIDを <code>gemini-2.5-flash-native-audio-preview-12-2025</code> など他のLive API対応モデルに変えて試してください。10秒応答がない場合は下の状態欄にヒントが出ます。</p>
     </details>
   </section>
@@ -242,7 +246,7 @@ import {
   buildSetupMessage,
   buildAudioChunkMessage,
   buildVideoChunkMessage,
-  buildTextInputMessage,
+  buildDescribeTurnMessage,
   parseServerMessage,
   resampleTo16kPCM16,
   int16ArrayToBase64,
@@ -259,6 +263,7 @@ const modelInput = el('model');
 const voiceSelect = el('voice');
 const frameIntervalInput = el('frameIntervalMs');
 const changeThresholdInput = el('changeThreshold');
+const debugLogCheckbox = el('debugLog');
 const skipPriceCheckbox = el('skipPrice');
 const proactiveCheckbox = el('proactive');
 const watchModeCheckbox = el('watchMode');
@@ -488,7 +493,6 @@ function sendFrame(forced) {
 
   const dataUrl = captureFrameAsJpegDataUrl(videoEl);
   const base64 = dataUrl.split(',')[1];
-  ws.send(JSON.stringify(buildVideoChunkMessage(base64)));
   lastFrameSentAt = performance.now();
   demoPlaceholder.style.display = 'none';
 
@@ -497,9 +501,11 @@ function sendFrame(forced) {
     captionOverlay.textContent = '…';
     askedBuffer = '';
     askedOverlay.textContent = '';
-    ws.send(JSON.stringify(buildTextInputMessage('いま見えているものを、短く説明してください。')));
     latencyStartedAt = performance.now();
     latencyDisplay.textContent = '計測中…';
+    ws.send(JSON.stringify(buildDescribeTurnMessage(base64, 'いま見えているものを、短く説明してください。')));
+  } else {
+    ws.send(JSON.stringify(buildVideoChunkMessage(base64)));
   }
 }
 
@@ -565,13 +571,19 @@ async function start() {
       }, 10000);
     };
 
+    const dispatchServerText = (text) => {
+      if (debugLogCheckbox.checked) {
+        log(`RAW: ${text.length > 500 ? `${text.slice(0, 500)}…` : text}`);
+      }
+      handleServerMessage(text);
+    };
     ws.onmessage = (event) => {
       if (event.data instanceof ArrayBuffer) {
-        handleServerMessage(new TextDecoder('utf-8').decode(event.data));
+        dispatchServerText(new TextDecoder('utf-8').decode(event.data));
       } else if (typeof event.data === 'string') {
-        handleServerMessage(event.data);
+        dispatchServerText(event.data);
       } else if (event.data instanceof Blob) {
-        event.data.text().then(handleServerMessage);
+        event.data.text().then(dispatchServerText);
       }
     };
 
