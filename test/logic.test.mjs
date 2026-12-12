@@ -152,6 +152,15 @@ test('parseServerMessage extracts a top-level error string', () => {
   assert.deepEqual(result, { type: 'serverError', message: 'something went wrong', raw: 'something went wrong' });
 });
 
+test('parseServerMessage recognizes sessionResumptionUpdate', () => {
+  const raw = JSON.stringify({ sessionResumptionUpdate: { newHandle: 'abc123', resumable: true } });
+  const result = parseServerMessage(raw);
+  assert.deepEqual(result, {
+    type: 'sessionResumptionUpdate',
+    sessionResumptionUpdate: { newHandle: 'abc123', resumable: true },
+  });
+});
+
 test('parseServerMessage falls back to unknown for unrecognized shapes', () => {
   const result = parseServerMessage(JSON.stringify({ somethingElse: true }));
   assert.equal(result.type, 'unknown');

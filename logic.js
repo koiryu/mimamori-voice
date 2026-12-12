@@ -171,6 +171,9 @@ export function parseServerMessage(raw) {
   }
   if (json.toolCall) return { type: 'toolCall', toolCall: json.toolCall };
   if (json.goAway) return { type: 'goAway', goAway: json.goAway };
+  if (json.sessionResumptionUpdate) {
+    return { type: 'sessionResumptionUpdate', sessionResumptionUpdate: json.sessionResumptionUpdate };
+  }
   if (json.error) {
     const message = typeof json.error === 'string' ? json.error : json.error.message || JSON.stringify(json.error);
     return { type: 'serverError', message, raw: json.error };

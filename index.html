@@ -338,8 +338,11 @@ function handleServerMessage(raw) {
     log('サーバーから接続終了の通知がありました。', true);
     return;
   }
+  if (parsed.type === 'sessionResumptionUpdate') {
+    return;
+  }
   if (parsed.type === 'unknown') {
-    log(`未対応の応答を受信しました: ${JSON.stringify(parsed.raw)}`, true);
+    log(`未対応の応答を受信しました: ${JSON.stringify(parsed.raw)}`);
     return;
   }
 }
