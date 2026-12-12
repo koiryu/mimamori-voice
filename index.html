@@ -336,6 +336,8 @@ let setupAcknowledged = false;
 let setupTimeoutTimer = null;
 let captionBuffer = '';
 let askedBuffer = '';
+let turnInProgress = false;
+let turnTimeoutTimer = null;
 
 function currentPrefs() {
   return {
@@ -355,6 +357,10 @@ function stopPlaybackQueue() {
   }
   activePlaybackSources = [];
   playbackQueueEndTime = playbackCtx ? playbackCtx.currentTime : 0;
+}
+
+function isPlaybackActive() {
+  return !!playbackCtx && playbackCtx.currentTime < playbackQueueEndTime;
 }
 
 function playAudioChunk(base64Data) {
@@ -407,8 +413,12 @@ function handleServerEvent(event) {
       stopPlaybackQueue();
       captionBuffer = '';
       captionOverlay.textContent = '';
+      turnInProgress = false;
+      if (turnTimeoutTimer) { clearTimeout(turnTimeoutTimer); turnTimeoutTimer = null; }
       break;
     case 'turnComplete':
+      turnInProgress = false;
+      if (turnTimeoutTimer) { clearTimeout(turnTimeoutTimer); turnTimeoutTimer = null; }
       break;
     default:
       break;
@@ -509,6 +519,11 @@ function sendFrame(forced) {
 
   if (!send) return;
 
+  if (!forced && (turnInProgress || isPlaybackActive())) {
+    // 前回の説明がまだ話し終わっていないので、自動送信で割り込まず次の機会に回す
+    return;
+  }
+
   const dataUrl = captureFrameAsJpegDataUrl(videoEl);
   const base64 = dataUrl.split(',')[1];
   lastFrameSentAt = performance.now();
@@ -520,6 +535,12 @@ function sendFrame(forced) {
   askedOverlay.textContent = '';
   latencyStartedAt = performance.now();
   setLatencyDisplay('計測中…');
+  turnInProgress = true;
+  if (turnTimeoutTimer) clearTimeout(turnTimeoutTimer);
+  turnTimeoutTimer = setTimeout(() => {
+    turnInProgress = false;
+    log('応答の完了通知が届かないため、見守りモードの送信制限を解除しました。', true);
+  }, 20000);
 
   const question = forced
     ? 'いま見えているものを、短く説明してください。'
@@ -637,6 +658,8 @@ function teardownMediaOnly() {
   if (mediaStream) { mediaStream.getTracks().forEach((t) => t.stop()); mediaStream = null; }
   stopPlaybackQueue();
   setupAcknowledged = false;
+  turnInProgress = false;
+  if (turnTimeoutTimer) { clearTimeout(turnTimeoutTimer); turnTimeoutTimer = null; }
   startBtn.disabled = false;
   stopBtn.disabled = true;
   describeBtn.disabled = true;
