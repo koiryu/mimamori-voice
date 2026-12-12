@@ -11,6 +11,7 @@ import {
   buildSetupMessage,
   buildAudioChunkMessage,
   buildVideoChunkMessage,
+  buildTextInputMessage,
   parseServerMessage,
   computeDiffRatio,
   shouldSendFrame,
@@ -97,6 +98,12 @@ test('buildAudioChunkMessage / buildVideoChunkMessage shape', () => {
   });
   assert.deepEqual(buildVideoChunkMessage('BBBB'), {
     realtimeInput: { video: { mimeType: 'image/jpeg', data: 'BBBB' } },
+  });
+});
+
+test('buildTextInputMessage shape', () => {
+  assert.deepEqual(buildTextInputMessage('いま見えているものを説明してください。'), {
+    realtimeInput: { text: 'いま見えているものを説明してください。' },
   });
 });
 

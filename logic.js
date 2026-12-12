@@ -139,6 +139,10 @@ export function buildVideoChunkMessage(base64Data) {
   };
 }
 
+export function buildTextInputMessage(text) {
+  return { realtimeInput: { text } };
+}
+
 export function parseServerMessage(raw) {
   let json;
   try {

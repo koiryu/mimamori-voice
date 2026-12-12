@@ -183,6 +183,7 @@ import {
   buildSetupMessage,
   buildAudioChunkMessage,
   buildVideoChunkMessage,
+  buildTextInputMessage,
   parseServerMessage,
   resampleTo16kPCM16,
   int16ArrayToBase64,
@@ -348,7 +349,6 @@ function handleServerMessage(raw) {
 }
 
 async function startMicStreaming() {
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   audioSource = audioCtx.createMediaStreamSource(mediaStream);
   audioProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
   audioProcessor.onaudioprocess = (e) => {
@@ -414,6 +414,7 @@ function sendFrame(forced) {
   lastFrameSentAt = performance.now();
 
   if (forced) {
+    ws.send(JSON.stringify(buildTextInputMessage('いま見えているものを、短く説明してください。')));
     latencyStartedAt = performance.now();
     latencyDisplay.textContent = '計測中…';
   }
@@ -440,6 +441,11 @@ async function start() {
   }
 
   startBtn.disabled = true;
+
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!playbackCtx) playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+  audioCtx.resume();
+  playbackCtx.resume();
 
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({
