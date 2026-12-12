@@ -122,7 +122,7 @@
       <input id="frameIntervalMs" type="number" value="2000" min="500" step="500">
       <label for="changeThreshold">画面変化のしきい値(0〜1)</label>
       <input id="changeThreshold" type="number" value="0.12" min="0" max="1" step="0.01">
-      <p class="note">接続できない場合は、モデルIDをGoogleの最新のLive API対応モデルに変えてください。</p>
+      <p class="note">接続できない場合は、モデルIDを <code>gemini-2.5-flash-native-audio-preview-12-2025</code> など他のLive API対応モデルに変えて試してください。10秒応答がない場合は下の状態欄にヒントが出ます。</p>
     </details>
   </section>
 
@@ -247,6 +247,7 @@ let lastFrameSentAt = 0;
 let forceNextFrame = false;
 let latencyStartedAt = null;
 let setupAcknowledged = false;
+let setupTimeoutTimer = null;
 
 function currentPrefs() {
   return {
@@ -316,6 +317,7 @@ function handleServerMessage(raw) {
   const parsed = parseServerMessage(raw);
   if (parsed.type === 'setupComplete') {
     setupAcknowledged = true;
+    if (setupTimeoutTimer) { clearTimeout(setupTimeoutTimer); setupTimeoutTimer = null; }
     setConnectionStatus('接続完了');
     log('Geminiとの接続が完了しました。準備ができています。');
     return;
@@ -328,8 +330,16 @@ function handleServerMessage(raw) {
     log(parsed.message, true);
     return;
   }
+  if (parsed.type === 'serverError') {
+    log(`サーバーエラー: ${parsed.message}`, true);
+    return;
+  }
   if (parsed.type === 'goAway') {
     log('サーバーから接続終了の通知がありました。', true);
+    return;
+  }
+  if (parsed.type === 'unknown') {
+    log(`未対応の応答を受信しました: ${JSON.stringify(parsed.raw)}`, true);
     return;
   }
 }
@@ -453,7 +463,12 @@ async function start() {
       voiceName: voiceSelect.value,
     });
     ws.send(JSON.stringify(setupMessage));
-    log('Geminiに接続しました。setupを送信しました。');
+    log(`Geminiに接続しました。setupを送信しました(モデル: ${model})。`);
+    setupTimeoutTimer = setTimeout(() => {
+      if (!setupAcknowledged) {
+        log('10秒待っても接続完了(setupComplete)の応答がありません。モデルIDが現在のLive APIに対応しているか、「上級者向け設定」から確認・変更してください。', true);
+      }
+    }, 10000);
   };
 
   ws.onmessage = (event) => handleServerMessage(event.data);
@@ -464,7 +479,9 @@ async function start() {
 
   ws.onclose = (event) => {
     setConnectionStatus('未接続');
-    log(`接続が終了しました(code: ${event.code})。`, event.code !== 1000);
+    if (setupTimeoutTimer) { clearTimeout(setupTimeoutTimer); setupTimeoutTimer = null; }
+    const reasonText = event.reason ? ` 理由: ${event.reason}` : '';
+    log(`接続が終了しました(code: ${event.code})。${reasonText}`, event.code !== 1000);
     teardownMediaOnly();
   };
 

@@ -140,6 +140,24 @@ test('parseServerMessage returns error on invalid JSON', () => {
   assert.equal(result.type, 'error');
 });
 
+test('parseServerMessage extracts a top-level error object', () => {
+  const raw = JSON.stringify({ error: { code: 400, message: 'invalid model name', status: 'INVALID_ARGUMENT' } });
+  const result = parseServerMessage(raw);
+  assert.equal(result.type, 'serverError');
+  assert.equal(result.message, 'invalid model name');
+});
+
+test('parseServerMessage extracts a top-level error string', () => {
+  const result = parseServerMessage(JSON.stringify({ error: 'something went wrong' }));
+  assert.deepEqual(result, { type: 'serverError', message: 'something went wrong', raw: 'something went wrong' });
+});
+
+test('parseServerMessage falls back to unknown for unrecognized shapes', () => {
+  const result = parseServerMessage(JSON.stringify({ somethingElse: true }));
+  assert.equal(result.type, 'unknown');
+  assert.deepEqual(result.raw, { somethingElse: true });
+});
+
 test('computeDiffRatio returns 1 when there is nothing to compare', () => {
   assert.equal(computeDiffRatio(null, [1, 2, 3]), 1);
   assert.equal(computeDiffRatio([1, 2], [1, 2, 3]), 1);
